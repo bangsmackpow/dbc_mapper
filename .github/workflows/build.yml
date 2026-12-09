@@ -1,0 +1,84 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Windows build
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      CGO_ENABLED: "0"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test ./...
+
+      - name: Build
+        shell: pwsh
+        run: .\build.ps1
+
+      - name: Stage artifact
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item -Path dbc-mapper.exe -Destination dist/dbc-mapper.exe
+          $hash = (Get-FileHash -Algorithm SHA256 -Path dist/dbc-mapper.exe).Hash.ToLower()
+          "$hash  dbc-mapper.exe" | Set-Content -Path dist/dbc-mapper.exe.sha256 -Encoding ascii
+          Get-ChildItem -Path dist | Format-Table Name, Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dbc-mapper-windows
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    name: Publish release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dbc-mapper-windows
+          path: dist
+
+      - name: Upload release assets
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" \
+              dist/dbc-mapper.exe dist/dbc-mapper.exe.sha256 --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" \
+              dist/dbc-mapper.exe dist/dbc-mapper.exe.sha256 \
+              --title "$GITHUB_REF_NAME" --generate-notes --verify-tag
+          fi

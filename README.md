@@ -1,5 +1,7 @@
 # DBC Mapper
 
+[![build](https://github.com/bangsmackpow/dbc_mapper/actions/workflows/build.yml/badge.svg)](https://github.com/bangsmackpow/dbc_mapper/actions/workflows/build.yml)
+
 Upload a DBC file, get every message and signal name back as a clean, selectable
 list you can paste into another tool — plus the normalized metadata behind it.
 
@@ -41,6 +43,29 @@ go build -o dbc-mapper.exe .
 The plain `go build` produces a console-subsystem exe; running it after
 `.\build.ps1` replaces the no-console version, so rebuild with `.\build.ps1` to
 restore it.
+
+## Downloads
+
+Every push to `main` builds the Windows executable in GitHub Actions. Open the
+[latest build](https://github.com/bangsmackpow/dbc_mapper/actions/workflows/build.yml)
+and download the `dbc-mapper-windows` artifact — it contains `dbc-mapper.exe`
+and `dbc-mapper.exe.sha256`.
+
+Tagging a commit `v*` also publishes a GitHub Release with the same files:
+
+```sh
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+Or download from the current repository with the GitHub CLI:
+
+```sh
+gh run download --name dbc-mapper-windows
+```
+
+Tagged releases are available at
+<https://github.com/bangsmackpow/dbc_mapper/releases>.
 
 ## What it does
 
