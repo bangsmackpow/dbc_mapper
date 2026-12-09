@@ -1,0 +1,14 @@
+# build output
+/dbc-mapper.exe
+/dbc-mapper
+*.exe
+*.test
+*.out
+
+# local editor files
+/.idea/
+/.vscode/
+*~
+
+# scratch
+/tmp/

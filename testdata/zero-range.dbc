@@ -1,0 +1,21 @@
+VERSION "1.0"
+
+NS_ :
+	NS_DESC_
+	CM_
+	BA_DEF_
+	BA_
+	VAL_
+
+BS_:
+
+BU_: ECU TCM
+
+BO_ 256 TSC1: 8 ECU
+ SG_ TSC1_ICC_SpeedControlConditions : 2|2@1+ [0|0] "" ECU
+ SG_ TSC1_ICC_OverrideModePriority : 4|2@1+ [0|0] "" ECU
+ SG_ RealRange : 8|8@1+ (1,-40) [-40|215] "degC" ECU
+ SG_ NoScaleZero : 16|16@1+ [0|0] "" ECU
+
+BO_ 512 NormalMessage: 8 TCM
+ SG_ Gear : 0|4@1+ (1,0) [0|15] "" ECU

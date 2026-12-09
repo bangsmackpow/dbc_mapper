@@ -1,0 +1,969 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>DBC Mapper</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+  :root {
+    --bg: #f4f6f9;
+    --panel: #ffffff;
+    --panel-2: #f7f9fc;
+    --border: #dce2e9;
+    --border-strong: #c5cfdb;
+    --text: #151b23;
+    --muted: #5d6875;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --accent-weak: #e9efff;
+    --warn: #965a00;
+    --warn-bg: #fff7e6;
+    --warn-border: #efd39b;
+    --err: #b42318;
+    --err-bg: #fef3f2;
+    --err-border: #fecdca;
+    --shadow: 0 1px 2px rgba(16,24,40,.05), 0 1px 3px rgba(16,24,40,.06);
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0e1217;
+      --panel: #151b23;
+      --panel-2: #1a222c;
+      --border: #28323e;
+      --border-strong: #3b4858;
+      --text: #e7edf4;
+      --muted: #98a6b5;
+      --accent: #3b82f6;
+      --accent-hover: #60a5fa;
+      --accent-weak: #172642;
+      --warn: #f3c46b;
+      --warn-bg: #2a2113;
+      --warn-border: #4a3a1c;
+      --err: #fca5a5;
+      --err-bg: #2a1515;
+      --err-border: #5b2424;
+      --shadow: none;
+    }
+  }
+
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 34px 22px 70px; }
+
+  .head { display: flex; align-items: flex-start; gap: 14px; margin-bottom: 20px; }
+  .logo {
+    width: 44px; height: 44px; flex: none; border-radius: 11px;
+    background: var(--accent); color: #fff; display: grid; place-items: center;
+    font-weight: 750; font-size: 12px; letter-spacing: .06em;
+  }
+  h1 { margin: 0; font-size: 25px; letter-spacing: -.02em; line-height: 1.2; }
+  .sub { margin: 3px 0 0; color: var(--muted); font-size: 14px; }
+
+  .dropzone {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 3px; padding: 38px 20px; text-align: center; cursor: pointer;
+    background: var(--panel); border: 2px dashed var(--border-strong); border-radius: 14px;
+    outline: none; transition: border-color .15s, background .15s, transform .15s;
+  }
+  .dropzone:hover, .dropzone:focus-visible { border-color: var(--accent); background: var(--accent-weak); }
+  .dropzone.dragover { border-color: var(--accent); background: var(--accent-weak); transform: scale(1.004); }
+  .dropzone.busy { opacity: .65; pointer-events: none; }
+  .dz-icon { color: var(--accent); margin-bottom: 6px; }
+  .dz-title { font-weight: 650; font-size: 16px; }
+  .dz-hint { color: var(--muted); font-size: 13px; }
+
+  .error {
+    margin-top: 12px; padding: 11px 14px; font-size: 14px;
+    color: var(--err); background: var(--err-bg);
+    border: 1px solid var(--err-border); border-radius: 10px;
+  }
+
+  #results { margin-top: 18px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 12px; padding: 14px 16px; box-shadow: var(--shadow);
+  }
+  .summary { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; justify-content: space-between; }
+  .summary-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .fileline { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .fileicon { color: var(--muted); }
+  .fileline strong { font-weight: 650; max-width: 52ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px;
+    font-size: 12.5px; color: var(--muted);
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 999px;
+  }
+  .chip b { color: var(--text); font-weight: 650; }
+  .chip.warn { color: var(--warn); background: var(--warn-bg); border-color: var(--warn-border); }
+  .chip.warn b { color: var(--warn); }
+
+  .warnings {
+    margin-top: 12px; padding: 10px 14px; border-radius: 10px;
+    color: var(--warn); background: var(--warn-bg); border: 1px solid var(--warn-border);
+  }
+  .warnings summary { cursor: pointer; font-weight: 600; font-size: 13.5px; }
+  .warnings ul {
+    list-style: none; margin: 10px 0 0; padding: 0; max-height: 320px; overflow: auto;
+    display: flex; flex-direction: column; gap: 9px;
+  }
+  .warnings li { display: grid; grid-template-columns: 74px 1fr; gap: 2px 10px; font-size: 13px; }
+  .wline { font-family: var(--mono); font-size: 12px; padding-top: 1px; }
+  .wmsg { color: var(--text); }
+  .wraw { grid-column: 2; margin-top: 2px; font-family: var(--mono); font-size: 11.5px; color: var(--muted); white-space: pre-wrap; word-break: break-word; }
+
+  .tabs { display: flex; gap: 4px; margin: 22px 0 0; border-bottom: 1px solid var(--border); }
+  .tab {
+    appearance: none; margin-bottom: -1px; padding: 9px 14px; cursor: pointer;
+    font: inherit; font-size: 14px; font-weight: 600; color: var(--muted);
+    background: none; border: none; border-bottom: 2px solid transparent; border-radius: 6px 6px 0 0;
+  }
+  .tab:hover { color: var(--text); background: var(--panel-2); }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0; }
+  .spacer { flex: 1 1 auto; }
+  .selinfo.active { color: var(--accent); font-weight: 600; }
+
+  input[type="search"] {
+    flex: 1 1 240px; min-width: 180px; max-width: 360px; padding: 8px 11px;
+    font: inherit; font-size: 13.5px; color: var(--text);
+    background: var(--panel); border: 1px solid var(--border); border-radius: 8px; outline: none;
+  }
+  input[type="search"]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-weak); }
+
+  button {
+    font: inherit; font-size: 13px; font-weight: 600; padding: 7px 12px;
+    color: var(--text); background: var(--panel); border: 1px solid var(--border-strong);
+    border-radius: 8px; cursor: pointer; transition: background .12s, border-color .12s;
+  }
+  button:hover:not(:disabled) { border-color: var(--accent); background: var(--panel-2); }
+  button.primary { color: #fff; background: var(--accent); border-color: var(--accent); }
+  button.primary:hover:not(:disabled) { color: #fff; background: var(--accent-hover); border-color: var(--accent-hover); }
+  button.toggle[aria-pressed="true"] { color: var(--accent); background: var(--accent-weak); border-color: var(--accent); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+
+  .table-wrap {
+    max-height: 64vh; overflow: auto; background: var(--panel);
+    border: 1px solid var(--border); border-radius: 11px; box-shadow: var(--shadow);
+  }
+  table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13.5px; }
+  thead th {
+    position: sticky; top: 0; z-index: 1; padding: 9px 10px; text-align: left; white-space: nowrap;
+    font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+    color: var(--muted); background: var(--panel-2); border-bottom: 1px solid var(--border);
+  }
+  tbody td { padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; white-space: nowrap; }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover td { background: var(--panel-2); }
+  .checkcol { width: 36px; padding-left: 10px; padding-right: 4px; text-align: center; }
+  input[type="checkbox"] { width: 15px; height: 15px; margin: 0; accent-color: var(--accent); cursor: pointer; vertical-align: middle; }
+  .namecell { font-family: var(--mono); font-size: 12.8px; font-weight: 600; }
+  .mono { font-family: var(--mono); font-size: 12.5px; }
+  .simvalue { color: var(--accent); font-weight: 650; }
+  .zerorange { color: var(--warn); }
+  .mutedcell { color: var(--muted); }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  th.num { text-align: right; }
+  .recv { max-width: 180px; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: 12.5px; }
+  .vals { max-width: 260px; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: 12.5px; }
+  .enumcell { color: var(--muted); font-style: italic; }
+  .suggested { color: var(--accent); border-bottom: 1px dotted var(--accent); cursor: help; }
+  .badge {
+    display: inline-block; margin-left: 6px; padding: 1px 5px; vertical-align: 1px;
+    font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+    color: var(--muted); border: 1px solid var(--border-strong); border-radius: 4px;
+  }
+  .empty { padding: 34px 12px !important; text-align: center; white-space: normal; color: var(--muted); }
+
+  .names-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 12px 0; }
+  .radiogroup { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13.5px; }
+  .radiogroup label, .check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 13.5px; }
+  .check.disabled { opacity: .5; cursor: default; }
+  input[type="radio"] { width: 15px; height: 15px; margin: 0; accent-color: var(--accent); }
+  #namesArea, #linesArea {
+    display: block; width: 100%; min-height: 320px; padding: 13px 15px;
+    font-family: var(--mono); font-size: 13px; line-height: 1.6; tab-size: 2;
+    color: var(--text); background: var(--panel); border: 1px solid var(--border);
+    border-radius: 11px; box-shadow: var(--shadow); resize: vertical; outline: none;
+  }
+  #namesArea:focus, #linesArea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-weak); }
+  .hint { margin: 8px 2px 0; font-size: 12.5px; color: var(--muted); }
+
+  .foot { margin-top: 34px; font-size: 12.5px; text-align: center; color: var(--muted); }
+
+  #toast {
+    position: fixed; left: 50%; bottom: 26px; z-index: 100;
+    max-width: calc(100vw - 40px); padding: 10px 16px;
+    font-size: 13.5px; color: #fff; background: #111827; border-radius: 9px;
+    opacity: 0; pointer-events: none; transform: translate(-50%, 8px);
+    transition: opacity .18s, transform .18s;
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  @media (max-width: 720px) {
+    .wrap { padding: 22px 14px 50px; }
+    h1 { font-size: 21px; }
+    .dropzone { padding: 28px 14px; }
+    .fileline strong { max-width: 38ch; }
+    input[type="search"] { max-width: none; }
+    .table-wrap { max-height: none; }
+    tbody td, thead th { padding: 7px 9px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="head">
+    <div class="logo" aria-hidden="true">DBC</div>
+    <div>
+      <h1>DBC Mapper</h1>
+      <p class="sub">Drop a manufacturer DBC file, then copy message and signal names.</p>
+    </div>
+  </header>
+
+  <section id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Upload a DBC file">
+    <svg class="dz-icon" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
+    </svg>
+    <div id="dropTitle" class="dz-title">Drop a DBC file here</div>
+    <div id="dropHint" class="dz-hint">or click to choose · one file at a time · max 32 MB</div>
+    <input id="fileInput" type="file" accept=".dbc,text/plain" hidden>
+  </section>
+  <div id="errorBox" class="error" role="alert" hidden></div>
+
+  <section id="results" hidden>
+    <div class="card summary">
+      <div class="fileline">
+        <span class="fileicon" aria-hidden="true">▤</span>
+        <strong id="fileName"></strong>
+        <span id="fileMeta" class="muted small"></span>
+      </div>
+      <div class="summary-actions">
+        <div class="chips">
+          <span class="chip"><b id="statMessages">0</b> messages</span>
+          <span class="chip"><b id="statSignals">0</b> signals</span>
+          <span id="warningsChip" class="chip"><b id="statWarnings">0</b> warnings</span>
+        </div>
+        <button id="simulateBtn" class="toggle" type="button" aria-pressed="false" disabled
+                title="No signals with a [0|0] range">Simulate Min/Max</button>
+      </div>
+    </div>
+
+    <details id="warningsBox" class="warnings" hidden>
+      <summary id="warningsSummary"></summary>
+      <ul id="warningsList"></ul>
+    </details>
+
+    <nav class="tabs" role="tablist" aria-label="Result views">
+      <button class="tab active" role="tab" id="tab-messages" data-tab="messages" aria-selected="true" aria-controls="panel-messages">Messages</button>
+      <button class="tab" role="tab" id="tab-signals" data-tab="signals" aria-selected="false" aria-controls="panel-signals">Signals</button>
+      <button class="tab" role="tab" id="tab-lines" data-tab="lines" aria-selected="false" aria-controls="panel-lines">Lines</button>
+      <button class="tab" role="tab" id="tab-names" data-tab="names" aria-selected="false" aria-controls="panel-names">Copy names</button>
+    </nav>
+
+    <div id="toolbar" class="toolbar">
+      <input id="search" type="search" placeholder="Filter name, ID, unit, receiver…" autocomplete="off" spellcheck="false" aria-label="Filter results">
+      <span id="visibleInfo" class="muted small"></span>
+      <span id="selectedInfo" class="selinfo small"></span>
+      <div class="spacer"></div>
+      <button id="selectAllBtn" type="button">Select visible</button>
+      <button id="clearBtn" type="button">Clear</button>
+      <button id="copySelectedBtn" type="button" class="primary" disabled>Copy selected</button>
+      <button id="copyVisibleBtn" type="button">Copy visible</button>
+    </div>
+
+    <section id="panel-messages" role="tabpanel" aria-labelledby="tab-messages">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="checkcol"><span class="sr-only">Select</span></th>
+              <th>Name</th>
+              <th>ID</th>
+              <th class="num">DLC</th>
+              <th>Transmitter</th>
+              <th class="num">Signals</th>
+            </tr>
+          </thead>
+          <tbody id="msgBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="panel-signals" role="tabpanel" aria-labelledby="tab-signals" hidden>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="checkcol"><span class="sr-only">Select</span></th>
+              <th>Message</th>
+              <th>Signal</th>
+              <th>Mux</th>
+              <th>Bits</th>
+              <th>Range</th>
+              <th>Format</th>
+              <th class="num">Factor</th>
+              <th class="num">Offset</th>
+              <th>Unit</th>
+              <th>Values</th>
+              <th>Receivers</th>
+            </tr>
+          </thead>
+          <tbody id="sigBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="panel-lines" role="tabpanel" aria-labelledby="tab-lines" hidden>
+      <div class="names-controls">
+        <label class="check"><input type="checkbox" id="onlyZeroRanges"> Only [0|0] ranges</label>
+        <label class="check"><input type="checkbox" id="fillSuggestedUnits"> <span id="fillSuggestedLabel">Fill suggested units</span></label>
+        <span id="linesInfo" class="muted small"></span>
+        <div class="spacer"></div>
+        <button id="copyLinesBtn" type="button" class="primary">Copy lines</button>
+        <button id="downloadLinesBtn" type="button">Download .txt</button>
+      </div>
+      <textarea id="linesArea" readonly spellcheck="false" aria-label="Signal lines"></textarea>
+      <p class="hint">Original SG_ lines, one per line. Turn on Simulate Min/Max to rewrite [0|0] as [-10000|10000] in this view. Turn on Fill suggested units to replace a blank <code>""</code> with a unit inferred from the signal name (marked with a <b>?</b> in the Signals tab). Suggestions are name-based, so a file whose signal names do not contain a unit (J1939 often does not) has nothing to fill.</p>
+    </section>
+
+    <section id="panel-names" role="tabpanel" aria-labelledby="tab-names" hidden>
+      <div class="names-controls">
+        <div class="radiogroup" role="radiogroup" aria-label="Names to include">
+          <label><input type="radio" name="namesMode" value="both" checked> Messages + signals</label>
+          <label><input type="radio" name="namesMode" value="messages"> Messages only</label>
+          <label><input type="radio" name="namesMode" value="signals"> Signals only</label>
+        </div>
+        <label class="check"><input type="checkbox" id="uniqueNames"> Remove duplicates</label>
+        <span id="namesCount" class="muted small"></span>
+        <div class="spacer"></div>
+        <button id="copyNamesBtn" type="button" class="primary">Copy</button>
+        <button id="downloadNamesBtn" type="button">Download .txt</button>
+      </div>
+      <textarea id="namesArea" readonly spellcheck="false" aria-label="Names, one per line"></textarea>
+      <p class="hint">One name per line. You can also click in the box, press Ctrl/Cmd+A, and copy.</p>
+    </section>
+  </section>
+
+  <footer class="foot">Parsed locally · uploads are never stored · best-effort parser reports what it skips</footer>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, cls, text) => {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  };
+
+  const DROP_TITLE = 'Drop a DBC file here';
+  const DROP_HINT = 'or click to choose · one file at a time · max 32 MB';
+  const MAX_BYTES = 32 * 1024 * 1024;
+  const SIM_MIN = -10000;
+  const SIM_MAX = 10000;
+  const ZERO_RANGE_RE = /\[\s*-?0(?:\.0+)?\s*\|\s*-?0(?:\.0+)?\s*\]/;
+
+  const state = {
+    data: null,
+    messages: [],
+    signals: [],
+    visibleMessages: [],
+    visibleSignals: [],
+    selected: new Set(),
+    tab: 'messages',
+    filter: '',
+    simulate: false,
+    zeroRangeSignals: [],
+    lineCache: [],
+  };
+
+  let namesCache = [];
+  let toastTimer = 0;
+  let searchTimer = 0;
+
+  const dropzone = $('dropzone');
+  const fileInput = $('fileInput');
+  const search = $('search');
+  const msgBody = $('msgBody');
+  const sigBody = $('sigBody');
+
+  function fmtID(m) {
+    const width = m.extended ? 8 : 3;
+    return '0x' + Number(m.id).toString(16).toUpperCase().padStart(width, '0');
+  }
+
+  function isZeroRange(s) {
+    return !!s.hasRange && Number(s.min) === 0 && Number(s.max) === 0;
+  }
+
+  function formatNum(v) {
+    if (v === null || v === undefined) return '—';
+    const n = Number(v);
+    if (!Number.isFinite(n)) return '—';
+    if (Number.isInteger(n)) return String(n);
+    const s = String(n);
+    return s.length > 12 ? n.toExponential(4) : s;
+  }
+
+  function fmtSize(bytes) {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / 1048576).toFixed(1) + ' MB';
+  }
+
+  function toast(message) {
+    const node = $('toast');
+    node.textContent = message;
+    node.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => node.classList.remove('show'), 2400);
+  }
+
+  function showError(message) {
+    const box = $('errorBox');
+    box.textContent = message || '';
+    box.hidden = !message;
+    if (message) box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  async function copyText(text) {
+    if (!text) return false;
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch (err) {
+      // fall through to the legacy path (also covers plain-HTTP LAN access)
+    }
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0';
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, ta.value.length);
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
+    ta.remove();
+    return ok;
+  }
+
+  async function copyList(names, label) {
+    if (!names.length) { toast('Nothing to copy'); return; }
+    const ok = await copyText(names.join('\n'));
+    toast(ok
+      ? `Copied ${names.length} ${label} name${names.length === 1 ? '' : 's'}`
+      : 'Copy failed — select the text and press Ctrl+C');
+  }
+
+  function matchesMessage(m, q) {
+    return `${m.name} ${fmtID(m)} ${m.transmitter || ''} ${m.dlc}`.toLowerCase().includes(q);
+  }
+
+  function matchesSignal(s, q) {
+    const values = (s.values || []).map((v) => `${v.value} ${v.text}`).join(' ');
+    return `${s.name} ${s.message} ${fmtID(s)} ${s.unit || ''} ${s.suggestedUnit || ''} ${values} ${(s.receivers || []).join(' ')} ${s.multiplex || ''}`
+      .toLowerCase().includes(q);
+  }
+
+  function checkboxCell(item) {
+    const cell = el('td', 'checkcol');
+    const cb = el('input', 'rowcheck');
+    cb.type = 'checkbox';
+    cb.dataset.key = item.key;
+    cb.setAttribute('aria-label', 'Select ' + item.name);
+    cb.addEventListener('change', () => {
+      if (cb.checked) state.selected.add(item.key);
+      else state.selected.delete(item.key);
+      updateSelection();
+    });
+    cell.appendChild(cb);
+    return cell;
+  }
+
+  function messageRow(m) {
+    const tr = el('tr');
+    tr.appendChild(checkboxCell(m));
+
+    const name = el('td', 'namecell', m.name);
+    name.title = 'Line ' + m.line;
+    tr.appendChild(name);
+
+    const idCell = el('td');
+    idCell.appendChild(el('code', null, fmtID(m)));
+    if (m.extended) idCell.appendChild(el('span', 'badge', 'ext'));
+    tr.appendChild(idCell);
+
+    tr.appendChild(el('td', 'num', String(m.dlc)));
+    tr.appendChild(el('td', m.transmitter || '—'));
+    tr.appendChild(el('td', 'num', String((m.signals || []).length)));
+    return tr;
+  }
+
+  function rangeCell(s) {
+    const td = el('td', 'mono rangecell');
+    if (!s.hasRange) {
+      td.textContent = '—';
+      td.classList.add('mutedcell');
+      return td;
+    }
+    if (state.simulate && isZeroRange(s)) {
+      td.appendChild(el('span', 'simvalue', `${SIM_MIN}|${SIM_MAX}`));
+      td.title = 'Simulated; original range is 0|0';
+      return td;
+    }
+    td.textContent = `${formatNum(s.min)}|${formatNum(s.max)}`;
+    if (isZeroRange(s)) {
+      td.classList.add('zerorange');
+      td.title = 'Range is 0|0';
+    }
+    return td;
+  }
+
+  function signalRow(s) {
+    const tr = el('tr');
+    tr.appendChild(checkboxCell(s));
+
+    tr.appendChild(el('td', 'mutedcell', s.message));
+
+    const name = el('td', 'namecell', s.name);
+    name.title = 'Line ' + s.line;
+    tr.appendChild(name);
+
+    tr.appendChild(el('td', null, s.multiplex || '—'));
+    tr.appendChild(el('td', 'mono', `${s.startBit}|${s.length}`));
+    tr.appendChild(rangeCell(s));
+    tr.appendChild(el('td', null, `${s.byteOrder === 'intel' ? 'Intel' : 'Motorola'} · ${s.signed ? 'signed' : 'unsigned'}`));
+    tr.appendChild(el('td', 'num', formatNum(s.factor)));
+    tr.appendChild(el('td', 'num', formatNum(s.offset)));
+
+    const unitTd = el('td');
+    if (s.unit) {
+      unitTd.textContent = s.unit;
+    } else if ((s.values || []).length) {
+      unitTd.textContent = 'enum';
+      unitTd.className = 'enumcell';
+      unitTd.title = `No unit in the file; this signal is an enumeration of ${s.values.length} value${s.values.length === 1 ? '' : 's'}`;
+    } else if (s.suggestedUnit) {
+      unitTd.textContent = s.suggestedUnit + '?';
+      unitTd.className = 'suggested';
+      unitTd.title = 'The file has no unit. Suggested from the signal name'
+        + (s.suggestedUnitQuantity ? ` (${s.suggestedUnitQuantity})` : '') + '.';
+    } else {
+      unitTd.textContent = '—';
+      unitTd.className = 'mutedcell';
+    }
+    tr.appendChild(unitTd);
+
+    const valuesText = (s.values || []).map((v) => `${v.value}=${v.text}`).join(', ');
+    const valuesTd = el('td', 'vals', valuesText || '—');
+    if (valuesText) valuesTd.title = valuesText;
+    tr.appendChild(valuesTd);
+
+    const recv = el('td', 'recv', (s.receivers || []).join(', ') || '—');
+    recv.title = (s.receivers || []).join(', ');
+    tr.appendChild(recv);
+    return tr;
+  }
+
+  function emptyRow(cols, text) {
+    const tr = el('tr');
+    const td = el('td', 'empty', text);
+    td.colSpan = cols;
+    tr.appendChild(td);
+    return tr;
+  }
+
+  function renderTables() {
+    const q = state.filter.trim().toLowerCase();
+    state.visibleMessages = state.messages.filter((m) => !q || matchesMessage(m, q));
+    state.visibleSignals = state.signals.filter((s) => !q || matchesSignal(s, q));
+
+    const mfrag = document.createDocumentFragment();
+    state.visibleMessages.forEach((m) => mfrag.appendChild(messageRow(m)));
+    if (!state.visibleMessages.length) {
+      mfrag.appendChild(emptyRow(6, q ? 'No messages match the filter.' : 'No BO_ messages were found in this file.'));
+    }
+    msgBody.replaceChildren(mfrag);
+
+    const sfrag = document.createDocumentFragment();
+    state.visibleSignals.forEach((s) => sfrag.appendChild(signalRow(s)));
+    if (!state.visibleSignals.length) {
+      sfrag.appendChild(emptyRow(12, q ? 'No signals match the filter.' : 'No SG_ signals were found in this file.'));
+    }
+    sigBody.replaceChildren(sfrag);
+
+    updateVisibleInfo();
+    updateSelection();
+  }
+
+  function updateVisibleInfo() {
+    if (!state.data) return;
+    if (state.tab === 'messages') {
+      $('visibleInfo').textContent = `${state.visibleMessages.length} of ${state.messages.length} messages`;
+    } else if (state.tab === 'signals') {
+      $('visibleInfo').textContent = `${state.visibleSignals.length} of ${state.signals.length} signals`;
+    } else {
+      $('visibleInfo').textContent = '';
+    }
+  }
+
+  function updateSelection() {
+    document.querySelectorAll('input.rowcheck').forEach((cb) => {
+      cb.checked = state.selected.has(cb.dataset.key);
+    });
+    const list = state.tab === 'messages' ? state.messages : state.signals;
+    const n = list.reduce((acc, item) => acc + (state.selected.has(item.key) ? 1 : 0), 0);
+    const info = $('selectedInfo');
+    info.textContent = n ? `${n} selected` : '';
+    info.classList.toggle('active', n > 0);
+    $('copySelectedBtn').disabled = n === 0;
+  }
+
+  function selectedNames() {
+    const list = state.tab === 'messages' ? state.messages : state.signals;
+    return list.filter((item) => state.selected.has(item.key)).map((item) => item.name);
+  }
+
+  function visibleNames() {
+    return (state.tab === 'messages' ? state.visibleMessages : state.visibleSignals).map((item) => item.name);
+  }
+
+  function updateSimButton() {
+    const btn = $('simulateBtn');
+    const n = state.zeroRangeSignals.length;
+    btn.disabled = n === 0;
+    btn.setAttribute('aria-pressed', String(state.simulate));
+    btn.textContent = n ? `Simulate Min/Max (${n})` : 'Simulate Min/Max';
+    btn.title = n
+      ? `${n} signal${n === 1 ? '' : 's'} with a [0|0] range`
+      : 'No signals with a [0|0] range';
+  }
+
+  function renderLines() {
+    if (!state.data) return;
+    const onlyZero = $('onlyZeroRanges').checked;
+    const allFillable = state.signals.filter((s) => !s.unit && s.suggestedUnit).length;
+    const list = onlyZero ? state.zeroRangeSignals : state.signals;
+    const fillable = list.filter((s) => !s.unit && s.suggestedUnit).length;
+
+    const fillBox = $('fillSuggestedUnits');
+    if (fillable === 0) fillBox.checked = false;
+    fillBox.disabled = fillable === 0;
+    fillBox.parentElement.classList.toggle('disabled', fillable === 0);
+    $('fillSuggestedLabel').textContent = fillable
+      ? `Fill suggested units (${fillable})`
+      : 'Fill suggested units (none here)';
+    if (fillable > 0) {
+      fillBox.title = `${fillable} signal${fillable === 1 ? '' : 's'} in the current lines have a name-based unit suggestion.`;
+    } else if (allFillable > 0) {
+      fillBox.title = `${allFillable} signal${allFillable === 1 ? '' : 's'} in this file have a suggestion, but none are in the current [0|0] lines. Turn off "Only [0|0] ranges" to see them.`;
+    } else {
+      fillBox.title = 'No name-based unit suggestions in this file. Suggestions only appear when a signal name ends in a known unit such as DegC, _kPa or Rpm.';
+    }
+
+    // Read the checkbox after a possible auto-uncheck above.
+    const fillUnits = fillBox.checked;
+    const lines = list.map((s) => {
+      let raw = s.raw || '';
+      if (state.simulate && isZeroRange(s)) {
+        raw = raw.replace(ZERO_RANGE_RE, `[${SIM_MIN}|${SIM_MAX}]`);
+      }
+      if (fillUnits && !s.unit && s.suggestedUnit) {
+        raw = raw.replace(/"\s*"/, () => '"' + s.suggestedUnit + '"');
+      }
+      return raw;
+    });
+
+    state.lineCache = lines;
+    $('linesArea').value = lines.join('\n');
+    $('linesArea').placeholder = onlyZero && lines.length === 0
+      ? 'No signals with a [0|0] range in this file.'
+      : '';
+    const notes = [];
+    if (state.simulate && state.zeroRangeSignals.length) notes.push('simulated');
+    if (fillUnits) {
+      notes.push('suggested units');
+    } else if (allFillable === 0) {
+      notes.push('no name-based suggestions in this file');
+    } else if (fillable === 0) {
+      notes.push(`${allFillable} suggestion${allFillable === 1 ? '' : 's'} hidden by [0|0] — uncheck Only [0|0]`);
+    } else {
+      notes.push(`${fillable} suggested unit${fillable === 1 ? '' : 's'} available`);
+    }
+    const noteText = notes.length ? ' · ' + notes.join(', ') : '';
+    $('linesInfo').textContent = `${lines.length} line${lines.length === 1 ? '' : 's'}${noteText}`;
+  }
+
+  function setSimulate(on) {
+    if (!state.zeroRangeSignals.length) on = false;
+    if (state.simulate === on) return;
+    state.simulate = on;
+    updateSimButton();
+    renderTables();
+    renderLines();
+    toast(on
+      ? `Simulating min/max for ${state.zeroRangeSignals.length} signal${state.zeroRangeSignals.length === 1 ? '' : 's'}`
+      : 'Simulation off');
+  }
+
+  function setTab(tab) {
+    state.tab = tab;
+    document.querySelectorAll('.tab').forEach((b) => {
+      const on = b.dataset.tab === tab;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', String(on));
+    });
+    ['messages', 'signals', 'lines', 'names'].forEach((t) => {
+      $('panel-' + t).hidden = t !== tab;
+    });
+    $('toolbar').hidden = tab === 'names' || tab === 'lines';
+    if (tab === 'names') renderNames();
+    if (tab === 'lines') renderLines();
+    updateVisibleInfo();
+    updateSelection();
+  }
+
+  function renderNames() {
+    if (!state.data) return;
+    const mode = document.querySelector('input[name="namesMode"]:checked').value;
+    let names;
+    if (mode === 'messages') {
+      names = state.messages.map((m) => m.name);
+    } else if (mode === 'signals') {
+      names = state.signals.map((s) => s.name);
+    } else {
+      names = [...state.messages.map((m) => m.name), ...state.signals.map((s) => s.name)];
+    }
+    if ($('uniqueNames').checked) names = [...new Set(names)];
+
+    namesCache = names;
+    $('namesArea').value = names.join('\n');
+    $('namesCount').textContent = `${names.length} name${names.length === 1 ? '' : 's'}`;
+  }
+
+  function renderWarnings(warnings) {
+    const box = $('warningsBox');
+    box.hidden = warnings.length === 0;
+    $('warningsChip').classList.toggle('warn', warnings.length > 0);
+    if (!warnings.length) return;
+
+    $('warningsSummary').textContent = `${warnings.length} warning${warnings.length === 1 ? '' : 's'} — click to review`;
+    const frag = document.createDocumentFragment();
+    warnings.forEach((w) => {
+      const li = el('li');
+      li.appendChild(el('span', 'wline', w.line ? 'line ' + w.line : 'file'));
+      li.appendChild(el('span', 'wmsg', w.message));
+      if (w.raw) li.appendChild(el('code', 'wraw', w.raw));
+      frag.appendChild(li);
+    });
+    $('warningsList').replaceChildren(frag);
+  }
+
+  function render(data) {
+    state.data = data;
+    state.messages = [];
+    state.signals = [];
+    (data.messages || []).forEach((m, mi) => {
+      state.messages.push({ ...m, key: 'm' + mi });
+      (m.signals || []).forEach((s) => {
+        state.signals.push({
+          ...s,
+          key: 's' + state.signals.length,
+          message: m.name,
+          id: m.id,
+          extended: m.extended,
+        });
+      });
+    });
+
+    state.selected.clear();
+    state.filter = '';
+    search.value = '';
+    state.zeroRangeSignals = state.signals.filter(isZeroRange);
+    state.simulate = false;
+    $('onlyZeroRanges').checked = state.zeroRangeSignals.length > 0;
+    $('fillSuggestedUnits').checked = false;
+    updateSimButton();
+
+    const stats = data.stats || { messages: 0, signals: 0, warnings: 0 };
+    // Vendor VERSION strings are sometimes long machine noise; keep the header
+    // readable instead of letting one fill the line.
+    const version = data.version && data.version.trim().length <= 40 ? 'v' + data.version.trim() : '';
+    $('fileName').textContent = data.fileName || 'upload.dbc';
+    $('fileMeta').textContent = [fmtSize(data.size || 0), data.encoding, version].filter(Boolean).join(' · ');
+    $('statMessages').textContent = stats.messages || 0;
+    $('statSignals').textContent = stats.signals || 0;
+    $('statWarnings').textContent = stats.warnings || 0;
+
+    renderWarnings(data.warnings || []);
+    $('results').hidden = false;
+    setTab('messages');
+    renderTables();
+    renderNames();
+    renderLines();
+    $('results').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function setBusy(busy) {
+    dropzone.classList.toggle('busy', busy);
+    dropzone.setAttribute('aria-busy', String(busy));
+    $('dropTitle').textContent = busy ? 'Parsing…' : DROP_TITLE;
+    $('dropHint').textContent = busy ? 'Reading messages and signals' : DROP_HINT;
+  }
+
+  async function loadFile(file) {
+    if (!file) return;
+    if (file.size > MAX_BYTES) {
+      showError('That file is larger than 32 MB.');
+      return;
+    }
+    showError('');
+    setBusy(true);
+
+    const body = new FormData();
+    body.append('file', file, file.name);
+    try {
+      const res = await fetch('/api/parse', { method: 'POST', body });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(payload.error || `Upload failed (HTTP ${res.status})`);
+      render(payload);
+    } catch (err) {
+      showError(err && err.message ? err.message : 'Could not parse that file.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  dropzone.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('click', (e) => e.stopPropagation());
+  dropzone.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      fileInput.click();
+    }
+  });
+  fileInput.addEventListener('change', () => {
+    const file = fileInput.files && fileInput.files[0];
+    fileInput.value = '';
+    if (file) loadFile(file);
+  });
+
+  ['dragenter', 'dragover'].forEach((name) => {
+    dropzone.addEventListener(name, (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      dropzone.classList.add('dragover');
+    });
+  });
+  ['dragleave', 'dragend'].forEach((name) => {
+    dropzone.addEventListener(name, (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      dropzone.classList.remove('dragover');
+    });
+  });
+  dropzone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dropzone.classList.remove('dragover');
+    const file = e.dataTransfer.files && e.dataTransfer.files[0];
+    if (file) loadFile(file);
+  });
+  window.addEventListener('dragover', (e) => e.preventDefault());
+  window.addEventListener('drop', (e) => e.preventDefault());
+
+  document.querySelectorAll('.tab').forEach((b) => {
+    b.addEventListener('click', () => setTab(b.dataset.tab));
+  });
+
+  search.addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      state.filter = search.value;
+      renderTables();
+    }, 120);
+  });
+
+  $('selectAllBtn').addEventListener('click', () => {
+    const list = state.tab === 'messages' ? state.visibleMessages : state.visibleSignals;
+    list.forEach((item) => state.selected.add(item.key));
+    updateSelection();
+  });
+  $('clearBtn').addEventListener('click', () => {
+    state.selected.clear();
+    updateSelection();
+  });
+  $('copySelectedBtn').addEventListener('click', () => copyList(selectedNames(), 'selected'));
+  $('copyVisibleBtn').addEventListener('click', () => copyList(visibleNames(), 'visible'));
+
+  $('simulateBtn').addEventListener('click', () => setSimulate(!state.simulate));
+  $('onlyZeroRanges').addEventListener('change', renderLines);
+  $('fillSuggestedUnits').addEventListener('change', renderLines);
+  $('copyLinesBtn').addEventListener('click', async () => {
+    if (!state.lineCache.length) { toast('Nothing to copy'); return; }
+    const ok = await copyText(state.lineCache.join('\n'));
+    toast(ok
+      ? `Copied ${state.lineCache.length} signal line${state.lineCache.length === 1 ? '' : 's'}`
+      : 'Copy failed — select the text and press Ctrl+C');
+  });
+  $('downloadLinesBtn').addEventListener('click', () => {
+    const base = ((state.data && state.data.fileName) || 'signals').replace(/\.dbc$/i, '');
+    const suffix = (state.simulate ? '-simulated' : '')
+      + ($('fillSuggestedUnits').checked ? '-units' : '');
+    const name = base + suffix + '.lines.txt';
+    const blob = new Blob([state.lineCache.join('\n') + '\n'], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = el('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+
+  document.querySelectorAll('input[name="namesMode"]').forEach((r) => r.addEventListener('change', renderNames));
+  $('uniqueNames').addEventListener('change', renderNames);
+  $('copyNamesBtn').addEventListener('click', async () => {
+    const ok = await copyText(namesCache.join('\n'));
+    toast(ok ? `Copied ${namesCache.length} names` : 'Copy failed — select the text and press Ctrl+C');
+  });
+  $('downloadNamesBtn').addEventListener('click', () => {
+    const base = ((state.data && state.data.fileName) || 'names').replace(/\.dbc$/i, '');
+    const blob = new Blob([namesCache.join('\n') + '\n'], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = el('a');
+    a.href = url;
+    a.download = base + '.names.txt';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+})();
+</script>
+</body>
+</html>

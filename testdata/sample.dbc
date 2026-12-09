@@ -1,0 +1,48 @@
+VERSION "1.0"
+
+NS_ :
+	NS_DESC_
+	CM_
+	BA_DEF_
+	BA_
+	VAL_
+	BA_DEF_DEF_
+	SIG_VALTYPE_
+	SG_MUL_VAL_
+
+BS_:
+
+BU_: ECM TCM BCM ABS GW
+
+BO_ 256 EngineData: 8 ECM
+ SG_ EngineSpeed : 0|16@1+ (0.25,0) [0|16383.75] "rpm" TCM,GW
+ SG_ EngineTemp : 16|8@1- (1,-40) [-40|215] "degC" GW
+ SG_ ThrottlePos : 24|8@1+ (0.3921569,0) [0|100] "%" TCM
+ SG_ EngineLoad : 32|8@1+ (1,0) [0|255] "%" GW
+ SG_ EngineState : 40|3@1+ (1,0) [0|7] "" GW
+
+BO_ 512 TransmissionData: 8 TCM
+ SG_ Gear : 0|4@1+ (1,0) [0|15] "" GW
+ SG_ OilTemp : 8|8@1- (1,-40) [-40|215] "degC" GW
+ SG_ OutputTorque : 16|16@1- (1,0) [-32768|32767] "Nm" ECM
+
+BO_ 768 BodyStatus: 8 BCM
+ SG_ Mux M : 0|8@1+ (1,0) [0|255] "" GW
+ SG_ DoorOpen m0 : 8|8@1+ (1,0) [0|255] "" GW
+ SG_ LightState m1 : 8|4@1+ (1,0) [0|3] "" GW
+ SG_ AmbientTemp m1 : 16|8@1- (0.5,-40) [-40|87.5] "degC" GW
+
+BO_ 2364539904 EEC1: 8 ECM
+ SG_ EngineSpeed : 24|16@1+ (0.125,0) [0|8031.875] "rpm" GW
+ SG_ DriverDemand : 32|8@1+ (1,0) [0|250] "%" GW
+
+BO_ 419361024 VSS: 8 ABS
+ SG_ WheelSpeed : 0|16@1+ (0.00390625,0) [0|250.996] "km/h" GW
+
+CM_ BO_ 256 "Core engine data.";
+CM_ SG_ 512 OutputTorque "Negative values mean engine braking.";
+VAL_ 256 EngineState 0 "Off" 1 "Cranking" 2 "Running" 3 "Fault";
+BA_DEF_ BO_ "GenMsgCycleTime" INT 0 10000;
+BA_DEF_DEF_ "GenMsgCycleTime" 0;
+BA_ "GenMsgCycleTime" BO_ 256 10;
+BA_ "GenMsgCycleTime" BO_ 512 20;
